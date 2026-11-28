@@ -179,6 +179,9 @@ if (isset($_POST['login'])) {
     <div class="px-7 pt-6 pb-7">
       <h2 class="text-xl font-bold text-gray-800">Welcome Back</h2>
       <p class="text-xs text-gray-400 mb-5">Sign in to Smart Campus</p>
+        <?php if (isset($_GET['reset'])): ?>
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl px-4 py-2 text-sm mb-4">✅ Password updated. You can sign in now.</div>
+        <?php endif; ?>      
 
       <form method="POST" class="space-y-3">
 
@@ -191,7 +194,10 @@ if (isset($_POST['login'])) {
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-gray-500 mb-1">Password</label>
+            <div class="flex justify-between items-center mb-1">
+                <label class="text-xs font-semibold text-gray-500">Password</label>
+                <a href="forgot_password.php" class="text-xs text-red-600 font-semibold hover:underline">Forgot password?</a>
+            </div>
           <input type="password" name="password" required
                  placeholder="••••••••"
                  class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1c3494]/30 focus:border-[#1c3494]">

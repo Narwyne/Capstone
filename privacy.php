@@ -13,7 +13,7 @@
 <nav class="shadow-lg" style="background:linear-gradient(90deg,#0d1a52,#152875 60%,#1c3494);">
   <div class="max-w-3xl mx-auto px-4 py-2.5 flex items-center justify-between text-white">
     <span class="font-bold text-lg">Privacy Policy</span>
-    <a href="register.php" class="bg-white text-[#152875] px-3 py-1.5 rounded-lg text-sm font-semibold">← Back</a>
+    <a href="javascript:history.back()" class="bg-white text-[#152875] px-3 py-1.5 rounded-lg text-sm font-semibold">← Back</a>
   </div>
   <div class="h-1 bg-gradient-to-r from-red-700 via-red-500 to-red-700"></div>
 </nav>

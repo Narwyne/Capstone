@@ -13,21 +13,18 @@ if (!isset($_SESSION['user'])) {
 // -------------------------------------------------------
 // DB CONFIG
 // -------------------------------------------------------
-$host   = 'localhost';
-$dbname = 'campus_system';
-$dbuser = 'root';
-$dbpass = '';
+include "includes/db.php";
 // -------------------------------------------------------
 
-$pdo = null;
-try {
-    $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $dbuser, $dbpass, [
-        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    ]);
-} catch (PDOException $e) {
-    // silently fail — UI will show zeroes
-}
+// $pdo = null;
+// try {
+//     $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $dbuser, $dbpass, [
+//         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+//         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+//     ]);
+// } catch (PDOException $e) {
+//     // silently fail — UI will show zeroes
+// }
 
 // ---- Stats ----
 $total_reports   = 0;
