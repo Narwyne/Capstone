@@ -4,6 +4,7 @@
      ============================================= -->
 
 <?php
+require_once __DIR__ . '/../includes/voice_report_ui.php';
 require_once __DIR__ . '/../includes/types.php';
 $incidentTypeList = incidentTypes($pdo ?? null);
 $branchLocations = [];
@@ -274,9 +275,6 @@ function resetForm() {
   toggleSeverityView();
 }
 
-document.getElementById('reportModal').addEventListener('click', function(e) {
-  if (e.target === this) closeModal();
-});
 
 // ---- Photo Preview ----
 document.getElementById('photoInput').addEventListener('change', function() {

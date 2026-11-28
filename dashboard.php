@@ -324,7 +324,7 @@ function timeAgo($datetime) {
 </div>
 
 <?php include 'modals/report_incident_modal.php'; ?>
-
+<?php include 'includes/voice_report_ui.php'; ?>
 <!-- ============================================================
      MEDAI CHATBOT FLOATING BUTTON
      ============================================================ -->

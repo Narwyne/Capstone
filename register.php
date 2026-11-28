@@ -26,6 +26,7 @@ if (empty($_SESSION['csrf_token'])) {
 $success = "";
 $error   = "";
 $f = ['first_name'=>'','middle_name'=>'','last_name'=>'','email'=>'','phone'=>'','department'=>'','student_id'=>''];
+$NAME_RE = '/^[\p{L}\p{M}][\p{L}\p{M} .\'\-]*$/u';   // letters, space, . ' -
 
 if (isset($_POST['register'])) {
     foreach ($f as $k => $_) $f[$k] = trim($_POST[$k] ?? '');
@@ -53,10 +54,27 @@ if (isset($_POST['register'])) {
 
         $email = strtolower($f['email']);
 
+        // collapse repeated spaces
+        foreach (['first_name','middle_name','last_name','department'] as $k) {
+            $f[$k] = preg_replace('/\s+/u', ' ', $f[$k]);
+        }
+
         if ($f['first_name'] === '' || $f['last_name'] === '') {
             $error = "First name and last name are required.";
         } elseif (mb_strlen($f['first_name']) > 80 || mb_strlen($f['middle_name']) > 80 || mb_strlen($f['last_name']) > 80) {
             $error = "Names must be 80 characters or less.";
+        } elseif (!preg_match($NAME_RE, $f['first_name'])
+               || !preg_match($NAME_RE, $f['last_name'])
+               || ($f['middle_name'] !== '' && !preg_match($NAME_RE, $f['middle_name']))) {
+            $error = "Names can only contain letters, spaces, apostrophes, periods and hyphens.";
+        } elseif ($f['student_id'] !== '' && !preg_match('/^[A-Za-z0-9\-]{1,50}$/', $f['student_id'])) {
+            $error = "ID number can only contain letters, numbers and hyphens.";
+        } elseif ($f['department'] !== '' && !preg_match('/^[\p{L}0-9 .&\-]{1,100}$/u', $f['department'])) {
+            $error = "Course can only contain letters, numbers, spaces, . & and -.";
+        } elseif ($f['phone'] !== '' && !preg_match('/^\+?[0-9 \-()]{7,30}$/', $f['phone'])) {
+            $error = "Please enter a valid phone number.";
+        } elseif (strlen($password_input) > 72) {
+            $error = "Password must be 72 characters or less.";
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
             $error = "Please enter a valid email address.";
         } elseif (REG_SCHOOL_DOMAIN !== '' && !str_ends_with($email, '@' . REG_SCHOOL_DOMAIN)) {
@@ -96,6 +114,7 @@ if (isset($_POST['register'])) {
 }
 $v = fn($k) => htmlspecialchars($f[$k]);
 $inp = 'w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1c3494]/30 focus:border-[#1c3494]';
+$namePat = 'pattern="[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F .\'\-]*" title="Letters, spaces, . \' - only"';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -136,23 +155,23 @@ $inp = 'w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outli
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
 
         <div class="grid grid-cols-2 gap-2">
-          <input type="text" name="first_name" placeholder="First Name" required maxlength="80" value="<?= $v('first_name') ?>" class="<?= $inp ?>">
-          <input type="text" name="last_name" placeholder="Last Name" required maxlength="80" value="<?= $v('last_name') ?>" class="<?= $inp ?>">
+          <input type="text" name="first_name" placeholder="First Name" required maxlength="80" <?= $namePat ?> value="<?= $v('first_name') ?>" class="<?= $inp ?>">
+          <input type="text" name="last_name" placeholder="Last Name" required maxlength="80" <?= $namePat ?> value="<?= $v('last_name') ?>" class="<?= $inp ?>">
         </div>
 
-        <input type="text" name="middle_name" placeholder="Middle Name (optional)" maxlength="80" value="<?= $v('middle_name') ?>" class="<?= $inp ?>">
+        <input type="text" name="middle_name" placeholder="Middle Name (optional)" maxlength="80" <?= $namePat ?> value="<?= $v('middle_name') ?>" class="<?= $inp ?>">
 
         <input type="email" name="email" placeholder="Email<?= REG_SCHOOL_DOMAIN ? ' (@' . REG_SCHOOL_DOMAIN . ')' : '' ?>" required maxlength="100" value="<?= $v('email') ?>" class="<?= $inp ?>">
 
         <div class="grid grid-cols-2 gap-2">
-          <input type="text" name="student_id" placeholder="ID No. (optional)" maxlength="50" value="<?= $v('student_id') ?>" class="<?= $inp ?>">
+          <input type="text" name="student_id" placeholder="ID No. (optional)" maxlength="50" pattern="[A-Za-z0-9\-]*" title="Letters, numbers and hyphens only" value="<?= $v('student_id') ?>" class="<?= $inp ?>">
           <input type="text" name="department" placeholder="Course (optional)" maxlength="100" value="<?= $v('department') ?>" class="<?= $inp ?>">
         </div>
 
-        <input type="tel" name="phone" placeholder="Phone (optional)" maxlength="30" value="<?= $v('phone') ?>" class="<?= $inp ?>">
+        <input type="tel" name="phone" placeholder="Phone (optional)" maxlength="30" pattern="\+?[0-9 \-()]{7,30}" title="Digits, spaces, + - ( ) only" value="<?= $v('phone') ?>" class="<?= $inp ?>">
 
         <div>
-          <input type="password" name="password" id="pw" placeholder="Password" minlength="8" required oninput="checkStrength(this.value)" class="<?= $inp ?>">
+          <input type="password" name="password" id="pw" placeholder="Password" minlength="8" maxlength="72" required oninput="checkStrength(this.value)" class="<?= $inp ?>">
           <div class="mt-2 h-1.5 bg-gray-100 rounded-full overflow-hidden">
             <div id="strengthBar" class="h-full rounded-full transition-all duration-300" style="width:0"></div>
           </div>

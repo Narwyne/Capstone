@@ -60,7 +60,7 @@ if (empty($_SESSION['csrf_token'])) {
 }
 
 // Remembered email
-$email_value = isset($_COOKIE['user_email']) ? $_COOKIE['user_email'] : '';
+$email_value = $_POST['email'] ?? ($_COOKIE['user_email'] ?? '');
 $remember_checked = isset($_COOKIE['user_email']) ? 'checked' : '';
 
 if (isset($_POST['login'])) {

@@ -64,12 +64,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pdo) {
         $student_id  = trim($_POST['student_id']  ?? '');
         $bio         = trim($_POST['bio']         ?? '');
 
-        if (empty($first_name) || empty($last_name)) {
+        $NAME_RE = '/^[\p{L}\p{M}][\p{L}\p{M} .\'\-]*$/u';   // letters, space, . ' -
+        // collapse repeated spaces
+        $first_name  = preg_replace('/\s+/u', ' ', $first_name);
+        $middle_name = preg_replace('/\s+/u', ' ', $middle_name);
+        $last_name   = preg_replace('/\s+/u', ' ', $last_name);
+        $department  = preg_replace('/\s+/u', ' ', $department);
+
+        if ($first_name === '' || $last_name === '') {
             $errors[] = 'First name and last name are required.';
+        } elseif (mb_strlen($first_name) > 80 || mb_strlen($middle_name) > 80 || mb_strlen($last_name) > 80) {
+            $errors[] = 'Names must be 80 characters or less.';
+        } elseif (!preg_match($NAME_RE, $first_name) || !preg_match($NAME_RE, $last_name)
+               || ($middle_name !== '' && !preg_match($NAME_RE, $middle_name))) {
+            $errors[] = 'Names can only contain letters, spaces, apostrophes, periods and hyphens.';
+        } elseif ($student_id !== '' && !preg_match('/^[A-Za-z0-9\-]{1,50}$/', $student_id)) {
+            $errors[] = 'ID number can only contain letters, numbers and hyphens.';
+        } elseif ($department !== '' && !preg_match('/^[\p{L}0-9 .&,\-]{1,100}$/u', $department)) {
+            $errors[] = 'Course can only contain letters, numbers, spaces, . & , and -.';
+        } elseif ($phone !== '' && !preg_match('/^\+?[0-9 \-()]{7,30}$/', $phone)) {
+            $errors[] = 'Please enter a valid phone number.';
+        } elseif (mb_strlen($bio) > 200) {
+            $errors[] = 'Bio must be 200 characters or less.';
         } else {
             // Build display name: First [M.] Last
             $name = $first_name;
-            if ($middle_name) $name .= ' ' . strtoupper($middle_name[0]) . '.';
+            if ($middle_name) $name .= ' ' . mb_strtoupper(mb_substr($middle_name, 0, 1)) . '.';
             $name .= ' ' . $last_name;
             $name = trim($name);
 
@@ -96,6 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pdo) {
         $notif_email = isset($_POST['notif_email']) ? 1 : 0;
         $notif_sms   = isset($_POST['notif_sms'])   ? 1 : 0;
         $theme       = $_POST['theme'] ?? 'light';
+        if (!in_array($theme, ['light','dark'])) $theme = 'light';
 
         $pdo->prepare("UPDATE users SET notif_email=?, notif_sms=?, theme=? WHERE id=?")
             ->execute([$notif_email, $notif_sms, $theme, $user['id']]);
@@ -106,8 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pdo) {
         $stmt->execute([$user['id']]);
         $user = $stmt->fetch();
 
-        if (!in_array($theme, ['light','dark'])) $theme = 'light';
-        setcookie('theme', $theme, time() + 31536000, '/');        
+        setcookie('theme', $theme, time() + 31536000, '/');
     }
 
     // ── Change password ──
@@ -120,6 +140,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pdo) {
             $errors[] = 'Current password is incorrect.';
         } elseif (strlen($new) < 8) {
             $errors[] = 'New password must be at least 8 characters.';
+        } elseif (strlen($new) > 72) {
+            $errors[] = 'New password must be 72 characters or less.';
         } elseif ($new !== $confirm) {
             $errors[] = 'New passwords do not match.';
         } else {
@@ -168,10 +190,11 @@ function timeAgo($dt) {
     return floor($d/86400) . 'd ago';
 }
 
-$initials = strtoupper(implode('', array_map(fn($w) => $w[0], explode(' ', trim($user['name'])))));
-$initials = substr($initials, 0, 2);
+$initials = mb_strtoupper(implode('', array_map(fn($w) => mb_substr($w, 0, 1), array_filter(explode(' ', trim($user['name']))))));
+$initials = mb_substr($initials, 0, 2);
 $memberSince = isset($user['created_at']) ? date('F Y', strtotime($user['created_at'])) : 'Unknown';
 $incidentCount = count($my_incidents);
+$namePat = 'pattern="[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F .\'\-]*" title="Letters, spaces, . \' - only"';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -319,21 +342,21 @@ if ($toast && isset($toasts[$toast])):
             </p>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <input type="text" name="first_name" required
+                <input type="text" name="first_name" required maxlength="80" <?= $namePat ?>
                   value="<?= htmlspecialchars($user['first_name'] ?? '') ?>"
                   placeholder="First Name"
                   class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-300">
                 <p class="text-xs text-gray-400 mt-1 text-center">First <span class="text-red-500">*</span></p>
               </div>
               <div>
-                <input type="text" name="middle_name"
+                <input type="text" name="middle_name" maxlength="80" <?= $namePat ?>
                   value="<?= htmlspecialchars($user['middle_name'] ?? '') ?>"
                   placeholder="Middle Name"
                   class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-300">
                 <p class="text-xs text-gray-400 mt-1 text-center">Middle <span class="text-gray-300">(optional)</span></p>
               </div>
               <div>
-                <input type="text" name="last_name" required
+                <input type="text" name="last_name" required maxlength="80" <?= $namePat ?>
                   value="<?= htmlspecialchars($user['last_name'] ?? '') ?>"
                   placeholder="Last Name"
                   class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-300">
@@ -358,6 +381,7 @@ if ($toast && isset($toasts[$toast])):
           <div>
             <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Phone Number</label>
             <input type="text" name="phone" value="<?= htmlspecialchars($user['phone'] ?? '') ?>"
+              maxlength="30" pattern="\+?[0-9 \-()]{7,30}" title="Digits, spaces, + - ( ) only"
               placeholder="e.g. 0917-123-4567"
               class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm">
           </div>
@@ -365,6 +389,7 @@ if ($toast && isset($toasts[$toast])):
           <div>
             <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Department / Course</label>
             <input type="text" name="department" value="<?= htmlspecialchars($user['department'] ?? '') ?>"
+              maxlength="100"
               placeholder="e.g. BSIT, BSCS"
               class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm">
           </div>
@@ -372,6 +397,7 @@ if ($toast && isset($toasts[$toast])):
           <div>
             <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Student / Employee ID</label>
             <input type="text" name="student_id" value="<?= htmlspecialchars($user['student_id'] ?? '') ?>"
+              maxlength="50" pattern="[A-Za-z0-9\-]*" title="Letters, numbers and hyphens only"
               placeholder="e.g. 2024-00123"
               class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm">
           </div>
@@ -400,44 +426,6 @@ if ($toast && isset($toasts[$toast])):
     <div id="panel-settings" class="p-5 hidden">
       <form method="POST" class="space-y-5">
         <input type="hidden" name="action" value="save_settings">
-
-        <!-- Notifications -->
-        <!-- <div>
-          <h3 class="text-sm font-bold text-gray-700 mb-3">🔔 Notifications</h3>
-          <div class="space-y-3">
-
-            <label class="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3 cursor-pointer">
-              <div>
-                <p class="text-sm font-medium text-gray-700">Email Notifications</p>
-                <p class="text-xs text-gray-400">Receive incident alerts via email</p>
-              </div>
-              <div class="relative">
-                <input type="checkbox" name="notif_email" id="notif_email" class="sr-only"
-                  <?= ($user['notif_email'] ?? 1) ? 'checked' : '' ?>>
-                <div class="toggle-track w-11 h-6 bg-gray-300 rounded-full relative" onclick="toggleSwitch('notif_email')">
-                  <div class="toggle-thumb absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow transition-transform
-                    <?= ($user['notif_email'] ?? 1) ? 'translate-x-5 !bg-white' : '' ?>"></div>
-                </div>
-              </div>
-            </label>
-
-            <label class="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3 cursor-pointer">
-              <div>
-                <p class="text-sm font-medium text-gray-700">SMS Notifications</p>
-                <p class="text-xs text-gray-400">Receive alerts via text message</p>
-              </div>
-              <div class="relative">
-                <input type="checkbox" name="notif_sms" id="notif_sms" class="sr-only"
-                  <?= ($user['notif_sms'] ?? 0) ? 'checked' : '' ?>>
-                <div class="toggle-track w-11 h-6 bg-gray-300 rounded-full relative" onclick="toggleSwitch('notif_sms')">
-                  <div class="toggle-thumb absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow transition-transform
-                    <?= ($user['notif_sms'] ?? 0) ? 'translate-x-5' : '' ?>"></div>
-                </div>
-              </div>
-            </label>
-
-          </div>
-        </div> -->
 
         <!-- Theme -->
         <div>
@@ -497,7 +485,7 @@ if ($toast && isset($toasts[$toast])):
         <div>
           <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">New Password</label>
           <div class="relative">
-            <input type="password" name="new_password" id="new_pw" required minlength="8"
+            <input type="password" name="new_password" id="new_pw" required minlength="8" maxlength="72"
               oninput="checkStrength(this.value)"
               class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm pr-10">
             <button type="button" onclick="togglePw('new_pw', this)"
@@ -555,7 +543,7 @@ if ($toast && isset($toasts[$toast])):
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="text-sm font-semibold text-gray-800">
-                <?= ucfirst(str_replace('_',' ',$inc['incident_type'])) ?>
+                <?= htmlspecialchars(ucfirst(str_replace('_',' ',$inc['incident_type']))) ?>
               </span>
               <span class="text-xs font-semibold px-2 py-0.5 rounded-full <?= $sevBadge ?>"><?= ucfirst($inc['severity']) ?></span>
               <span class="text-xs font-semibold px-2 py-0.5 rounded-full <?= $staBadge ?>"><?= $staLabel ?></span>
