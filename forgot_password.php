@@ -3,6 +3,12 @@ session_start();
 include "includes/otherDB.php";
 require_once "includes/env.php";
 require_once "includes/auth_layout.php";
+require_once __DIR__ . '/PHPMailer/src/Exception.php';
+require_once __DIR__ . '/PHPMailer/src/PHPMailer.php';
+require_once __DIR__ . '/PHPMailer/src/SMTP.php';   // PHPMailer (composer require phpmailer/phpmailer)
+
+use PHPMailer\PHPMailer\PHPMailer;
+use PHPMailer\PHPMailer\Exception as MailException;
 
 if (isset($_SESSION['user'])) { header("Location: dashboard.php"); exit(); }
 
@@ -23,11 +29,37 @@ function resetCount(mysqli $c, string $col, string $val): int {
     return (int)$n;
 }
 
-// Set APP_URL in .env (e.g. https://smartcampus.example.com) for production.
+// Set APP_URL in .env (e.g. http://192.168.1.5/campus or https://smartcampus.example.com)
 function appBaseUrl(): string {
     if ($u = getenv('APP_URL')) return rtrim($u, '/');
     $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
     return $scheme . '://' . $_SERVER['HTTP_HOST'] . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\');
+}
+
+// Sends mail through Gmail SMTP. Returns true on success.
+function sendResetMail(string $toEmail, string $toName, string $body): bool {
+    $m = new PHPMailer(true);
+    try {
+        $m->isSMTP();
+        $m->Host       = getenv('MAIL_HOST') ?: 'smtp.gmail.com';
+        $m->SMTPAuth   = true;
+        $m->Username   = getenv('MAIL_USER');
+        $m->Password   = getenv('MAIL_PASS');
+        $m->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+        $m->Port       = (int)(getenv('MAIL_PORT') ?: 587);
+        $m->CharSet    = 'UTF-8';
+
+        $from = getenv('MAIL_FROM') ?: getenv('MAIL_USER');
+        $m->setFrom($from, 'ACLC Smart Campus');
+        $m->addAddress($toEmail, $toName);
+        $m->Subject = 'Reset your Smart Campus password';
+        $m->Body    = $body;
+        $m->send();
+        return true;
+    } catch (MailException $e) {
+        error_log('forgot_password mail error: ' . $m->ErrorInfo);
+        return false;
+    }
 }
 
 $error = $success = $devLink = '';
@@ -76,12 +108,11 @@ if (isset($_POST['send'])) {
             $body = "Hi " . $user['name'] . ",\r\n\r\nWe received a request to reset your Smart Campus password.\r\n"
                   . "Open this link within " . RESET_EXPIRY_MIN . " minutes:\r\n\r\n$link\r\n\r\n"
                   . "If you didn't ask for this, you can ignore this email.";
-            $from = getenv('MAIL_FROM') ?: 'no-reply@localhost';
-            @mail($email, "Reset your Smart Campus password", $body,
-                  "From: ACLC Smart Campus <$from>\r\nContent-Type: text/plain; charset=UTF-8");
 
-            // XAMPP can't send mail by default, so on localhost only, show the link on screen.
-            if (in_array($ip, ['127.0.0.1', '::1'], true)) $devLink = $link;
+            $sent = sendResetMail($email, $user['name'], $body);
+
+            // Localhost only: show the link on screen if the email failed to send.
+            if (!$sent && in_array($ip, ['127.0.0.1', '::1'], true)) $devLink = $link;
         }
         // Same message whether or not the email exists (no account probing)
         $success = "If that email is registered, a reset link has been sent. It expires in " . RESET_EXPIRY_MIN . " minutes.";
@@ -94,7 +125,7 @@ if ($success) {
     authAlert($success, 'ok');
     if ($devLink): ?>
       <div class="text-xs bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-3 break-all">
-        <b>Dev mode (localhost only):</b><br>
+        <b>Dev mode (email failed, localhost only):</b><br>
         <a href="<?= htmlspecialchars($devLink) ?>" class="underline">Open reset link</a>
       </div>
     <?php endif;

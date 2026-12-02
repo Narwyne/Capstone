@@ -177,7 +177,7 @@ if (isset($_POST['login'])) {
 
     <!-- FORM -->
     <div class="px-7 pt-6 pb-7">
-      <h2 class="text-xl font-bold text-gray-800">Welcome Back</h2>
+      <h2 class="text-xl font-bold text-gray-800">Welcome</h2>
       <p class="text-xs text-gray-400 mb-5">Sign in to Smart Campus</p>
         <?php if (isset($_GET['reset'])): ?>
         <div class="bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl px-4 py-2 text-sm mb-4">✅ Password updated. You can sign in now.</div>

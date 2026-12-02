@@ -75,6 +75,7 @@ $toast         = $_GET['toast'] ?? '';
     </div>
     <div class="flex items-center gap-2">
       <span class="hidden sm:block text-blue-200 text-sm">👤 <?= htmlspecialchars($_SESSION['user']) ?></span>
+      <a href="admin_reports.php" class="bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg text-sm font-medium transition">📊 Reports</a>
       <a href="dashboard.php" class="bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg text-sm font-medium transition">Dashboard</a>
       <a href="logout.php"    class="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg text-sm font-semibold transition">Logout</a>
     </div>
@@ -282,15 +283,19 @@ $toast         = $_GET['toast'] ?? '';
               </td>
               <td class="py-3 text-gray-400 text-xs mono"><?= isset($u['created_at'])?date('M d, Y',strtotime($u['created_at'])):'—' ?></td>
               <td class="py-3">
-                <?php if ((int)$u['id'] !== (int)$_SESSION['user_id']): ?>
-                <form method="POST" onsubmit="return confirm(<?= htmlspecialchars(json_encode(($u['is_banned'] ? 'Unban ' : 'Ban ') . $u['name'] . '?'), ENT_QUOTES) ?>)">
-                  <input type="hidden" name="action" value="<?= $u['is_banned'] ? 'unban_user' : 'ban_user' ?>">
-                  <input type="hidden" name="id" value="<?= $u['id'] ?>">
-                  <button type="submit" class="text-xs <?= $u['is_banned'] ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-700' : 'bg-red-100 hover:bg-red-200 text-red-600' ?> px-3 py-1 rounded-lg transition">
-                    <?= $u['is_banned'] ? '✅ Unban' : '🚫 Ban' ?>
-                  </button>
-                </form>
-                <?php else: ?><span class="text-xs text-gray-300 italic">You</span><?php endif; ?>
+                <div class="flex gap-1 items-center">
+                  <button type="button" onclick="openUserModal(<?= (int)$u['id'] ?>)"
+                    class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-600 px-2 py-1 rounded-lg transition">👁 View</button>
+                  <?php if ((int)$u['id'] !== (int)$_SESSION['user_id']): ?>
+                  <form method="POST" onsubmit="return confirm(<?= htmlspecialchars(json_encode(($u['is_banned'] ? 'Unban ' : 'Ban ') . $u['name'] . '?'), ENT_QUOTES) ?>)">
+                    <input type="hidden" name="action" value="<?= $u['is_banned'] ? 'unban_user' : 'ban_user' ?>">
+                    <input type="hidden" name="id" value="<?= $u['id'] ?>">
+                    <button type="submit" class="text-xs <?= $u['is_banned'] ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-700' : 'bg-red-100 hover:bg-red-200 text-red-600' ?> px-3 py-1 rounded-lg transition">
+                      <?= $u['is_banned'] ? '✅ Unban' : '🚫 Ban' ?>
+                    </button>
+                  </form>
+                  <?php else: ?><span class="text-xs text-gray-300 italic">You</span><?php endif; ?>
+                </div>
               </td>
             </tr>
             <?php endforeach; ?>
@@ -313,15 +318,19 @@ $toast         = $_GET['toast'] ?? '';
             </span>
             <?php if ($u['is_banned']): ?><span class="inline-block mt-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-gray-200 text-gray-600">🚫 Banned</span><?php endif; ?>
           </div>
-          <?php if ((int)$u['id'] !== (int)$_SESSION['user_id']): ?>
-          <form method="POST" onsubmit="return confirm(<?= htmlspecialchars(json_encode(($u['is_banned'] ? 'Unban ' : 'Ban ') . $u['name'] . '?'), ENT_QUOTES) ?>)">
-            <input type="hidden" name="action" value="<?= $u['is_banned'] ? 'unban_user' : 'ban_user' ?>">
-            <input type="hidden" name="id" value="<?= $u['id'] ?>">
-            <button type="submit" class="text-xs <?= $u['is_banned'] ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600' ?> px-3 py-2 rounded-lg font-medium transition">
-              <?= $u['is_banned'] ? '✅' : '🚫' ?>
-            </button>
-          </form>
-          <?php endif; ?>
+          <div class="flex gap-2">
+            <button type="button" onclick="openUserModal(<?= (int)$u['id'] ?>)"
+              class="text-xs bg-gray-100 text-gray-600 px-3 py-2 rounded-lg font-medium transition">👁</button>
+            <?php if ((int)$u['id'] !== (int)$_SESSION['user_id']): ?>
+            <form method="POST" onsubmit="return confirm(<?= htmlspecialchars(json_encode(($u['is_banned'] ? 'Unban ' : 'Ban ') . $u['name'] . '?'), ENT_QUOTES) ?>)">
+              <input type="hidden" name="action" value="<?= $u['is_banned'] ? 'unban_user' : 'ban_user' ?>">
+              <input type="hidden" name="id" value="<?= $u['id'] ?>">
+              <button type="submit" class="text-xs <?= $u['is_banned'] ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600' ?> px-3 py-2 rounded-lg font-medium transition">
+                <?= $u['is_banned'] ? '✅' : '🚫' ?>
+              </button>
+            </form>
+            <?php endif; ?>
+          </div>
         </div>
         <?php endforeach; ?>
       </div>
@@ -1409,6 +1418,7 @@ document.getElementById('detailModal').addEventListener('click',function(e){if(e
 </script>
 <script src="js/admin_sort.js"></script>
 <?php include 'includes/admin_update_modal.php'; ?>
+<?php include 'includes/admin_user_modal.php'; ?>
 <script src="js/theme.js"></script>
 </body>
 </html>
