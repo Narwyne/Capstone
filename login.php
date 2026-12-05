@@ -96,7 +96,7 @@ if (isset($_POST['login'])) {
 
         $user = ($result->num_rows === 1) ? $result->fetch_assoc() : null;
 
-        if ($user && password_verify($password, $user['password']) && empty($user['is_banned'])) {
+        if ($user && password_verify($password, $user['password']) && empty($user['is_banned']) && !empty($user['email_verified'])) {
 
             // Success: forget failed attempts for this email
             $del = $conn->prepare("DELETE FROM login_attempts WHERE email = ?");
@@ -122,6 +122,10 @@ if (isset($_POST['login'])) {
                 header("Location: dashboard.php");
             }
             exit();
+
+        } elseif ($user && password_verify($password, $user['password']) && empty($user['is_banned']) && empty($user['email_verified'])) {
+            // Correct credentials, but email not verified yet
+            $error = "This account is not verified. Please register again to get a new code.";
 
         } elseif ($user && password_verify($password, $user['password'])) {
             // Correct credentials, but the account is banned
@@ -179,6 +183,9 @@ if (isset($_POST['login'])) {
     <div class="px-7 pt-6 pb-7">
       <h2 class="text-xl font-bold text-gray-800">Welcome</h2>
       <p class="text-xs text-gray-400 mb-5">Sign in to Smart Campus</p>
+        <?php if (isset($_GET['verified'])): ?>
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl px-4 py-2 text-sm mb-4">✅ Email verified. You can sign in now.</div>
+        <?php endif; ?>
         <?php if (isset($_GET['reset'])): ?>
         <div class="bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl px-4 py-2 text-sm mb-4">✅ Password updated. You can sign in now.</div>
         <?php endif; ?>      

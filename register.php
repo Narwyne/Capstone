@@ -1,6 +1,7 @@
 <?php
 session_start();
 include "includes/otherDB.php";
+require_once "includes/verify_helper.php";
 
 if (isset($_SESSION['user'])) {
     header("Location: dashboard.php");
@@ -8,7 +9,7 @@ if (isset($_SESSION['user'])) {
 }
 
 // ── Settings ──────────────────────────────────────────────────────
-const REG_MAX_PER_IP_HOUR = 5;      // max sign-up attempts per IP per hour
+const REG_MAX_PER_IP_HOUR = 30;      // max sign-up attempts per IP per hour
 const REG_SCHOOL_DOMAIN   = '';     // e.g. 'aclc.edu.ph' to allow school emails only ('' = any email)
 
 $conn->query("CREATE TABLE IF NOT EXISTS register_attempts (
@@ -19,12 +20,15 @@ $conn->query("CREATE TABLE IF NOT EXISTS register_attempts (
     KEY idx_ip_time (ip, attempted_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
+ensurePendingTable($conn);
+
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
 $success = "";
 $error   = "";
+$devLink = "";
 $f = ['first_name'=>'','middle_name'=>'','last_name'=>'','email'=>'','phone'=>'','department'=>'','student_id'=>''];
 $NAME_RE = '/^[\p{L}\p{M}][\p{L}\p{M} .\'\-]*$/u';   // letters, space, . ' -
 
@@ -98,15 +102,27 @@ if (isset($_POST['register'])) {
                 $name = $f['first_name'] . ' ' . ($f['middle_name'] ? $f['middle_name'] . ' ' : '') . $f['last_name'];
                 $hash = password_hash($password_input, PASSWORD_DEFAULT);
 
-                $stmt = $conn->prepare("INSERT INTO users (name, first_name, middle_name, last_name, email, password, phone, department, student_id) VALUES (?,?,?,?,?,?,?,?,?)");
-                $stmt->bind_param("sssssssss", $name, $f['first_name'], $f['middle_name'], $f['last_name'], $email, $hash,
+                // Save as PENDING only. The real account is created after the code is confirmed.
+                $stmt = $conn->prepare("INSERT INTO pending_registrations
+                    (email, name, first_name, middle_name, last_name, password_hash, phone, department, student_id)
+                    VALUES (?,?,?,?,?,?,?,?,?)
+                    ON DUPLICATE KEY UPDATE name=VALUES(name), first_name=VALUES(first_name), middle_name=VALUES(middle_name),
+                        last_name=VALUES(last_name), password_hash=VALUES(password_hash), phone=VALUES(phone),
+                        department=VALUES(department), student_id=VALUES(student_id), created_at=NOW()");
+                $stmt->bind_param("sssssssss", $email, $name, $f['first_name'], $f['middle_name'], $f['last_name'], $hash,
                                   $f['phone'], $f['department'], $f['student_id']);
 
-                if ($stmt->execute()) {
-                    $success = "Account successfully created!";
-                    $f = array_map(fn($v) => '', $f);   // clear the form
-                } else {
-                    $error = "Something went wrong!";
+                try {
+                    $stmt->execute();
+                    $dev = sendPendingCode($conn, $email, $name);
+                    $_SESSION['pending_email'] = $email;
+                    if ($dev) $_SESSION['dev_code'] = $dev;
+                    header("Location: verify_email.php");
+                    exit();
+                } catch (Throwable $e) {
+                    error_log('register: ' . $e->getMessage());
+                    $conn->query("DELETE FROM pending_registrations WHERE email='" . $conn->real_escape_string($email) . "'");
+                    $error = "We couldn't send the verification email. Please try again.";
                 }
             }
         }
@@ -219,8 +235,11 @@ $namePat = 'pattern="[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F .\'\-]*" title="L
 <div id="successModal" class="fixed inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
   <div class="bg-white p-6 rounded-2xl shadow-2xl w-80 text-center animate-modal">
     <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl mx-auto mb-2">✅</div>
-    <h2 class="text-lg font-bold text-gray-800 mb-1">Success</h2>
+    <h2 class="text-lg font-bold text-gray-800 mb-1">Check your email</h2>
     <p class="text-sm text-gray-500 mb-4"><?= htmlspecialchars($success) ?></p>
+    <?php if ($devLink): ?>
+      <a href="<?= htmlspecialchars($devLink) ?>" class="block text-xs text-amber-700 underline mb-3">Dev only: open verification link</a>
+    <?php endif; ?>
     <a href="login.php" class="inline-block text-white px-5 py-2 rounded-xl text-sm font-semibold" style="background:#152875;">Go to Login</a>
   </div>
 </div>
